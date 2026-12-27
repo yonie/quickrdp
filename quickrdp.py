@@ -29,6 +29,9 @@ LOGDIR = Path(GLib.get_user_cache_dir()) / "quickrdp"
 SDL_PREFS = Path(os.environ.get("QUICKRDP_SDL_PREFS")
                  or GLib.get_user_config_dir() + "/freerdp/sdl-freerdp.json")
 HOTKEY_MOD = "KMOD_RCTRL"  # sdl-freerdp's default is Right Shift, which eats typed capitals
+# Points kept free above the session window so its titlebar stays on screen when GNOME
+# does not maximize it.
+TITLEBAR_ROOM = 48
 CONNECTED_MARKER = b"[gdi_init_ex]"  # logged once the RDP connection is active
 DEFAULT_ARGS = "/dynamic-resolution /gfx:AVC444 /network:lan +clipboard +auto-reconnect"
 SCHEMA = Secret.Schema.new(
@@ -133,6 +136,47 @@ def ensure_hotkey_mask(path=None):
     return True
 
 
+def session_size():
+    """The monitor's work area, in points: the largest window that still fits.
+
+    sdl-freerdp applies /size as a window size in points on a scaled output (it only
+    divides by the display scale once the window knows its pixel density), so passing
+    a size in device pixels opened the window a quarter too large on a 125% screen.
+    The work area is already in points. A titlebar's worth comes off the height so that
+    the window, decorations included, never reaches past the screen even if GNOME
+    leaves it unmaximized. None when there is no display to ask."""
+    display = Gdk.Display.get_default()
+    if display is None:
+        return None
+    monitor = None
+    seat = display.get_default_seat()
+    if seat is not None:
+        _, x, y = seat.get_pointer().get_position()
+        monitor = display.get_monitor_at_point(x, y)
+    if monitor is None:
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+    if monitor is None:
+        return None
+    work = monitor.get_workarea()
+    height = work.height - TITLEBAR_ROOM
+    if work.width < 200 or height < 200:
+        return None
+    return f"{work.width}x{height}"
+
+
+def with_window_size(argv):
+    """Open the session at the screen's work area.
+
+    Skipped when the host's options already choose a size or a fullscreen mode, or
+    lack /dynamic-resolution."""
+    if "/dynamic-resolution" not in argv:
+        return argv
+    if any(a == "/f" or a.startswith(("/size:", "/multimon")) for a in argv):
+        return argv
+    size = session_size()
+    return argv + [f"/size:{size}"] if size else argv
+
+
 def build_argv(host):
     """May raise ValueError for malformed options (unmatched quote)."""
     argv = [CLIENT, f"/v:{host['address']}"]
@@ -164,6 +208,7 @@ def launch(name, host, on_exit=None, on_connect=None):
         argv.append("/from-stdin")
     LOGDIR.mkdir(parents=True, exist_ok=True)
     log = LOGDIR / f"{name or 'adhoc'}.log"
+    argv = with_window_size(argv)
     # The session window announces our app id so GNOME files it under QuickRDP
     # and remembers the "allow inhibiting shortcuts" answer.
     env = dict(os.environ, SDL_APP_ID=APP_ID)
@@ -642,6 +687,7 @@ A minimal launcher for sdl-freerdp (FreeRDP's own client).
 3. Enter connects; the session opens in its own window
 4. Next time: pick the host, or just press Enter
 5. The launcher closes by itself once the session is up
+6. The session window opens at the size of your screen and stays that way
 
 <b>Shortcuts:</b>
 • Enter — Connect
@@ -671,6 +717,7 @@ to Right Ctrl, so capitals typed with the right hand get through).
 
 def main():
     GLib.set_prgname(APP_ID)  # Wayland app id for the launcher window itself
+    Gtk.init_check()  # GDK must be connected for session_size(), even without a window
     # `quickrdp.py <name>` connects straight away without a window.
     if len(sys.argv) > 1:
         cfg = load_config()

@@ -32,6 +32,9 @@ and asked for the password every single time.
 - The launcher closes by itself once the session is up. Closing it earlier is fine too,
   sessions keep running. Connecting to a host that is already open just says so instead
   of opening a second session.
+- The session window opens at the screen's work area, so it is never larger than the
+  display and GNOME maximizes it on map. A `/size`, `/f` or `/multimon` in the host's
+  options takes precedence.
 - sdl-freerdp uses Right Shift as its hotkey modifier, so Right Shift+R, M, G, D and Enter
   never reach the host. QuickRDP moves that to Right Ctrl (`SDL_KeyModMask` in
   `~/.config/freerdp/sdl-freerdp.json`, only written when the key is absent).

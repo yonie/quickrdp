@@ -87,6 +87,37 @@ permission store (`PermissionStore.Lookup gnome shortcuts-inhibitor`). Inside a
 session, Right Ctrl+G toggles the grab; `-grab-keyboard` in a host's options disables
 it entirely.
 
+## Window size: the screen's work area, always
+
+The session window opens at the monitor's work area minus `TITLEBAR_ROOM` points of
+height (`/size:WxH` appended in `launch()`), which is large enough for mutter to
+maximize it on map: measured 2026-12-27, a window at 90% of the work area or more is
+maximized, at 80% it is not. The monitor is the one under the pointer, falling back to
+the primary. Skipped without `/dynamic-resolution`, and when the host's options contain
+`/size:`, `/f` or `/multimon`. Match `/f` exactly: `/from-stdin` starts with it.
+
+This replaced a size memory on 2026-12-27. That code saved the layout sdl-freerdp logs
+at DEBUG on `com.freerdp.channels.disp.client` (`W/H=2400x1336`) and replayed it as
+`/size:`. That was wrong on a scaled output: `/size` is applied as a window size in
+**points**, and sdl-freerdp only divides by the display scale once the window knows its
+pixel density (`resizeToScale()`), which is after it has created the window. So the
+saved device-pixel size became points, and on the 125% laptop panel the window opened
+at 2400x1336 on a 1920x1200 screen, then shrank to the intended size when a pixel-size
+event finally fired. Measured in a headless mutter at scale 1.25: `/size:1920x1069`
+gives a 1920x1069-point window, and SDL reports `SDL_GetDisplayContentScale()` as 1.0
+there. The work area from GDK is already in points, so it needs no arithmetic.
+
+This replaced a size memory on 2026-12-27. That code saved the layout sdl-freerdp logs
+at DEBUG on `com.freerdp.channels.disp.client` (`W/H=2400x1336`) and replayed it as
+`/size:`. That was wrong on a scaled output: `/size` is applied as a window size in
+**points**, and sdl-freerdp only divides by the display scale once the window knows its
+pixel density (`resizeToScale()`), which is after it has created the window. So the
+saved device-pixel size became points, and on the 125% laptop panel the window opened
+at 2400x1336 on a 1920x1200 screen, then shrank to the intended size when a pixel-size
+event finally fired. Measured in a headless mutter at scale 1.25: `/size:1920x1069`
+gives a 1920x1069-point window, and SDL reports `SDL_GetDisplayContentScale()` as 1.0
+there. The work area from GDK is already in points, so it needs no arithmetic.
+
 ## sdl-freerdp hotkeys: Right Shift is the default modifier
 
 sdl-freerdp's built-in shortcuts (Return fullscreen, R resizeable, M minimize, G grab,

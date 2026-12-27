@@ -128,6 +128,31 @@ class TestLaunch(unittest.TestCase):
         self.assertEqual(events[0][:2], ("", 3))
 
 
+class TestWindowSize(unittest.TestCase):
+    def setUp(self):
+        self.size = quickrdp.session_size
+        quickrdp.session_size = lambda: "1536x960"
+
+    def tearDown(self):
+        quickrdp.session_size = self.size
+
+    def test_work_area_into_argv(self):
+        argv = ["sdl-freerdp", "/v:h", "/dynamic-resolution", "/from-stdin"]
+        self.assertEqual(quickrdp.with_window_size(argv), argv + ["/size:1536x960"])
+
+    def test_explicit_options_win(self):
+        for extra in (["/size:800x600"], ["/f"], ["/multimon"]):
+            argv = ["sdl-freerdp", "/v:h", "/dynamic-resolution"] + extra
+            self.assertEqual(quickrdp.with_window_size(argv), argv)
+        argv = ["sdl-freerdp", "/v:h"]
+        self.assertEqual(quickrdp.with_window_size(argv), argv)
+
+    def test_no_display_leaves_size_alone(self):
+        quickrdp.session_size = lambda: None
+        argv = ["sdl-freerdp", "/v:h", "/dynamic-resolution"]
+        self.assertEqual(quickrdp.with_window_size(argv), argv)
+
+
 class TestHotkeyPrefs(unittest.TestCase):
     def test_missing_client_raises(self):
         old = quickrdp.CLIENT
